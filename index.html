@@ -312,8 +312,11 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
 /* 오른쪽 */
 .type-row { display: flex; align-items: center; gap: 12px; padding: 16px 18px 10px; flex-wrap: wrap; }
 .type-row label { font-weight: 700; color: var(--navy); }
-#genre { padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); min-width: 190px; max-width: 100%; font-weight: 600; }
-#genre.attn { outline: 3px solid var(--warn); animation: shake .4s; }
+.pick { display: flex; align-items: center; gap: 8px; }
+.pick-n { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 5px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-size: 12px; font-weight: 800; vertical-align: 1px; }
+#purpose, #genre { padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); min-width: 170px; max-width: 100%; font-weight: 600; color: var(--text); }
+#genre:disabled { opacity: .55; }
+#purpose.attn, #genre.attn { outline: 3px solid var(--warn); animation: shake .4s; }
 .type-row .hint { font-size: 13px; color: var(--muted); }
 @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
@@ -752,7 +755,7 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
     <ol class="stepper" id="stepper" aria-label="진행 단계">
       <li data-step="1"><button type="button"><span class="n">1</span><span class="lbl">글 입력</span></button></li>
       <li data-step="2"><button type="button"><span class="n">2</span><span class="lbl">1단계 점검</span></button></li>
-      <li data-step="3"><button type="button"><span class="n">3</span><span class="lbl">글 유형 선택</span></button></li>
+      <li data-step="3"><button type="button"><span class="n">3</span><span class="lbl">글 목적·유형 선택</span></button></li>
       <li data-step="4"><button type="button"><span class="n">4</span><span class="lbl">2단계 점검</span></button></li>
     </ol>
     <span class="userchip" data-user hidden style="margin-left:auto"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg><span data-user-name></span></span>
@@ -791,14 +794,22 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
 
     <section class="pane" aria-label="피드백">
       <div class="type-row">
-        <label for="genre">글 유형</label>
-        <select id="genre">
-          <option value="">— 골라 주세요 —</option>
-          <option value="explain">설명하는 글</option>
-          <option value="argue">주장하는 글</option>
-          <option value="heart">마음을 전하는 글</option>
-        </select>
-        <span class="hint">2단계 점검 전에 골라 주세요.</span>
+        <div class="pick">
+          <label for="purpose"><span class="pick-n">1</span>글의 목적</label>
+          <select id="purpose">
+            <option value="">— 골라 주세요 —</option>
+            <option value="info">정보 전달</option>
+            <option value="persuade">설득</option>
+            <option value="emotion">친교 및 정서 표현</option>
+          </select>
+        </div>
+        <div class="pick">
+          <label for="genre"><span class="pick-n">2</span>글의 유형</label>
+          <select id="genre" disabled>
+            <option value="">— 목적을 먼저 골라 주세요 —</option>
+          </select>
+        </div>
+        <span class="hint" id="typeHint">2단계 점검 전에 골라 주세요.</span>
       </div>
       <div class="tabs" role="tablist">
         <button type="button" role="tab" id="tab1" aria-controls="panel1" aria-selected="true">1단계<span>문장·표현·맞춤법·호응</span></button>
@@ -1361,9 +1372,30 @@ const paraItem = (label, guide) => ({
   guide,
 });
 
+// 여러 글 유형에서 함께 쓰는 점검 항목
+const PAST_RE = /([었았였했웠렸났갔왔봤셨](다|어요|습니다|어|지|는데|고|을 때|던)|그날|어느 날|지난|작년|어제|그때)/;
+const ctxTitle = ctx => ctx.full.find(s => s.isTitle);
+const titleItem = (label, desc, guide, ex) => ({
+  label, desc, guide, ex,
+  custom: ctx => { const t = ctxTitle(ctx); return { ok: !!t, ev: t ? [t] : [], note: t ? '' : '첫 줄에 마침표 없이 쓴 제목을 찾지 못했어요.' }; },
+});
+const POLITE_END = /(니다|니까|십시오|세요|어요|아요|해요|예요|에요|죠)[.!?…"”'’)]*$/;
+const PLAIN_END = /(다|라|자|냐|까|네|군|지)[.!?…"”'’)]*$/;
+/** 문체 항목: want가 'plain'이면 한다체, 'polite'면 높임(합니다체·해요체)으로 끝나는지 */
+const styleItem = (want, label, desc, guide, ex) => ({
+  label, desc, guide, ex,
+  custom: ctx => {
+    const ss = ctx.all.filter(s => /[.!?]["”'’)]*$/.test(s.text));
+    const bad = ss.filter(s => want === 'plain' ? POLITE_END.test(s.text) : !POLITE_END.test(s.text) && PLAIN_END.test(s.text));
+    return { ok: ss.length > 0 && bad.length <= Math.floor(ss.length * 0.1), ev: bad.slice(0, 3),
+      note: bad.length ? `${want === 'plain' ? '높임말(~습니다, ~요)' : '낮춤말(~다, ~자)'}로 끝난 문장이 ${bad.length}개 있어요.` : `문장 끝을 ${want === 'plain' ? '‘~다’' : '높임말'}로 맞춰 썼어요.` };
+  },
+});
+const reItem = (label, sec, re, desc, guide, ex) => ({ label, sec, re, desc, guide, ex });
+
 const CHECKLISTS = {
   argue: {
-    label: '주장하는 글',
+    label: '논설문',
     parts: '서론–본론–결론',
     sections: [
       { name: '서론', items: [
@@ -1413,7 +1445,7 @@ const CHECKLISTS = {
     ],
   },
   explain: {
-    label: '설명하는 글',
+    label: '설명문',
     parts: '처음–중간–끝',
     sections: [
       { name: '처음', items: [
@@ -1466,16 +1498,27 @@ const CHECKLISTS = {
       ] },
     ],
   },
-  heart: {
-    label: '마음을 전하는 글',
+  letter: {
+    label: '편지',
     parts: '처음–중간–끝',
     sections: [
-      { name: '처음', items: [
-        { label: '마음을 전할 대상이 드러나나요?', sec: 'full',
-          re: /(에게|께|한테|님|선생님|엄마|아빠|어머니|아버지|부모님|친구|형|누나|언니|오빠|동생|할머니|할아버지)/,
-          desc: '누구에게 마음을 전하는지 분명하게 밝혀요.',
-          guide: '첫머리에 ‘○○에게’, ‘○○께’처럼 대상을 부르며 시작해 보세요.',
+      { name: '형식', items: [
+        { label: '받는 사람을 부르는 말이 있나요?', sec: 'full',
+          re: /(에게|께\s*$|께,|한테|님|선생님|엄마|아빠|어머니|아버지|부모님|친구|형|누나|언니|오빠|동생|할머니|할아버지)/,
+          desc: '편지는 받는 사람을 부르며 시작해요.',
+          guide: '첫머리에 ‘○○에게’, ‘○○께’처럼 받는 사람을 부르며 시작해 보세요.',
           ex: '사랑하는 할머니께' },
+        reItem('첫인사가 있나요?', 'all', /(안녕|잘 지내|잘 계시|건강하|오랜만|저 [가-힣]+예요|저 [가-힣]+이에요|저는 [가-힣]+예요)/,
+          '부르는 말 다음에 안부를 묻거나 나를 소개하는 첫인사를 써요.',
+          '‘할머니, 그동안 잘 지내셨어요? 저 민서예요.’처럼 첫인사를 써 보세요.', '할머니, 그동안 건강하게 잘 지내셨어요?'),
+        reItem('끝인사가 있나요?', 'all', /(건강하세요|건강하시|안녕히|잘 지내|또 연락|또 편지|그럼 이만|이만 줄|보고 싶|사랑해|사랑합니다)/,
+          '본문을 마치면 건강이나 행복을 비는 끝인사를 써요.',
+          '‘늘 건강하세요.’, ‘그럼 다음에 또 편지할게요.’처럼 끝인사를 써 보세요.', '할머니, 늘 건강하세요. 또 편지 드릴게요.'),
+        reItem('쓴 날짜와 쓴 사람을 밝혔나요?', 'all', /(올림|드림|씀|가$|보냄|로부터|\d+\s?년|\d+\s?월\s?\d+\s?일)/,
+          '편지 끝에 쓴 날짜와 ‘○○ 올림’, ‘○○가’처럼 쓴 사람을 밝혀요.',
+          '맨 끝에 날짜를 쓰고, 다음 줄에 ‘손녀 민서 올림’처럼 쓴 사람을 써 보세요.', '2026년 11월 19일 / 손녀 민서 올림'),
+      ] },
+      { name: '처음', items: [
         { label: '마음을 전하게 된 계기(겪은 일)가 있나요?',
           desc: '어떤 일이 있었기에 이 마음을 전하는지 겪은 일을 써요.',
           custom: ctx => {
@@ -1513,7 +1556,297 @@ const CHECKLISTS = {
       ] },
     ],
   },
+
+  /* ----- 정보 전달 ----- */
+  report: {
+    label: '보고서',
+    parts: '처음(조사 개요)–중간(조사 결과)–끝(결론)',
+    sections: [
+      { name: '형식', items: [
+        titleItem('조사 내용이 드러나는 제목이 있나요?', '보고서는 무엇을 조사했는지 알 수 있는 제목을 붙여요.',
+          '첫 줄에 ‘○○에 대한 조사 보고서’처럼 조사 내용을 담은 제목을 써 보세요.', '우리 학교 학생들의 아침 식사 실태 조사'),
+        reItem('출처나 참고 자료를 밝혔나요?', 'full', /(출처|참고|참조|인용|누리집|사이트|홈페이지|도서|책|신문|논문|에서 가져|에 따르면|따르면)/,
+          '조사에 쓴 자료가 어디에서 나왔는지 밝혀야 믿을 수 있는 보고서가 돼요.',
+          '끝에 ‘참고 자료: ○○ 누리집, ○○ 책’처럼 출처를 적어 보세요.', '참고 자료: 질병관리청 누리집(2025)'),
+      ] },
+      { name: '처음 (조사 개요)', items: [
+        reItem('조사 목적이나 동기를 밝혔나요?', 'intro', /(목적|동기|계기|알아보|궁금|위해|위하여|알고 싶|조사하게|조사하기로)/,
+          '왜 이 조사를 하게 되었는지 처음에 밝혀요.',
+          '‘~이 궁금해서 ~을 조사하게 되었다.’처럼 조사 목적을 써 보세요.', '우리 반에 아침을 거르는 친구가 많아 그 까닭을 알아보기 위해 조사하였다.'),
+        reItem('조사 대상·기간·방법을 밝혔나요?', 'all', /(대상|기간|\d+\s?월|\d+\s?일|방법|설문|인터뷰|면담|관찰|실험|검색|문헌|조사했|조사하였|조사를 했)/,
+          '누구를(무엇을), 언제, 어떤 방법으로 조사했는지 밝혀요.',
+          '‘조사 대상: ○○, 조사 기간: ○월 ○일~○일, 조사 방법: 설문 조사’처럼 정리해 보세요.', '2학년 학생 120명을 대상으로 11월 3일부터 7일까지 설문 조사를 하였다.'),
+      ] },
+      { name: '중간 (조사 결과)', items: [
+        reItem('조사 결과를 정확하게 제시했나요?', 'body', /(결과|나타났|나타난|밝혀졌|알 수 있었|확인|조사되었|\d+\s?(%|퍼센트|명|개|곳|번|시간))/,
+          '조사해서 알아낸 사실을 수치나 자료로 정확하게 보여 줘요.',
+          '‘조사 결과 ~%가 ~라고 답했다.’처럼 숫자를 넣어 결과를 써 보세요.', '조사 결과 응답자의 38%가 일주일에 세 번 이상 아침을 거른다고 답했다.'),
+        { label: '사실과 의견을 구분해 객관적으로 썼나요?',
+          desc: '조사 결과에는 내 느낌보다 조사로 확인한 사실을 써요.',
+          custom: ctx => { const subj = ctx.body.filter(s => SUBJ_RE.test(s.text)); return { ok: subj.length === 0, ev: subj.slice(0, 3), note: subj.length ? `조사 결과 부분에 느낌·생각이 드러난 문장이 ${subj.length}개 있어요.` : '' }; },
+          guide: '느낀 점은 끝부분(결론)으로 옮기고, 결과 부분에는 조사로 확인한 사실만 남겨 보세요.' },
+      ] },
+      { name: '끝 (결론)', items: [
+        reItem('결론이나 알게 된 점을 정리했나요?', 'concl', /(결론|정리하면|요약하면|따라서|이처럼|알게 되|알게 됐|알 수 있었|느낀 점|의의|앞으로|제안|한계|아쉬)/,
+          '조사로 알게 된 점, 의의, 아쉬운 점이나 앞으로의 과제를 정리해요.',
+          '‘이번 조사로 ~을 알게 되었다.’처럼 결론을 정리해 보세요.', '이번 조사로 아침을 거르는 가장 큰 까닭이 늦잠이라는 것을 알게 되었다.'),
+      ] },
+      { name: '전체', items: [paraItem('조사 개요–결과–결론으로 문단을 나누었나요?', '조사 목적·방법, 조사 결과, 결론이 바뀌는 곳에서 문단을 나눠 보세요.')] },
+    ],
+  },
+  news: {
+    label: '기사문',
+    parts: '표제–전문–본문',
+    sections: [
+      { name: '형식', items: [
+        titleItem('표제(제목)가 있나요?', '기사문은 핵심 내용을 짧게 줄인 표제로 시작해요.',
+          '첫 줄에 사건의 핵심을 짧게 줄인 표제를 써 보세요.', '부여여중, 학생이 만든 ‘친구 사랑 주간’ 열려'),
+        { label: '첫 문단(전문)에 핵심 내용을 요약했나요?',
+          desc: '기사문은 첫 문단에 가장 중요한 내용을 먼저 요약해요. (역피라미드 구조)',
+          custom: ctx => {
+            const first = ctx.paras.length ? ctx.all.filter(s => s.start >= ctx.paras[0].start && s.start < ctx.paras[0].end) : ctx.intro;
+            const t = first.map(s => s.text).join(' ');
+            const hits = [/(\d+\s?(일|월|시)|오늘|어제|지난|이번|오전|오후)/, /(에서)/, /([었았였했]다|했습니다|열렸|열린다|밝혔|발표)/].filter(re => re.test(t)).length;
+            return { ok: hits >= 2, ev: first.slice(0, 1), note: `첫 문단에서 찾은 핵심 요소(언제·어디서·무엇을): ${hits} / 3` };
+          },
+          guide: '첫 문단에 ‘언제, 어디서, 누가, 무엇을 했는지’를 한두 문장으로 먼저 요약해 보세요.',
+          ex: '부여여자중학교 학생회는 11월 17일 학교 강당에서 ‘친구 사랑 주간’ 행사를 열었다.' },
+        styleItem('plain', '문장 끝을 ‘~다’로 맞춰 썼나요?', '기사문은 높임말 대신 ‘~했다’, ‘~이다’처럼 간결하게 끝맺어요.',
+          '‘~했습니다’, ‘~했어요’를 ‘~했다’로 바꿔 보세요.', '행사에 참여했습니다. → 행사에 참여했다.'),
+      ] },
+      { name: '내용 (육하원칙)', items: [
+        { label: '육하원칙이 드러나나요?',
+          desc: '누가, 언제, 어디서, 무엇을, 어떻게, 왜를 빠짐없이 밝혀요.',
+          custom: ctx => {
+            const t = ctx.text;
+            const six = [['언제', /(\d+\s?(일|월|시)|오늘|어제|지난|이번|오전|오후|요일)/], ['어디서', /(에서|장소)/], ['누가', /(학생|선생님|학교|회장|위원|관계자|주민|씨|단체|부|반)/],
+              ['무엇을·어떻게', /([었았였했]다|했습니다|열렸|진행|참여|실시)/], ['왜', /(위해|위하여|때문|목적|이유|계기|취지)/]];
+            const found = six.filter(([, re]) => re.test(t)).map(([n]) => n);
+            const miss = six.map(([n]) => n).filter(n => !found.includes(n));
+            return { ok: miss.length === 0, note: miss.length ? `잘 보이지 않는 것: ${miss.join(', ')}` : '육하원칙이 모두 보여요.' };
+          },
+          guide: '빠진 요소를 채워 보세요. 특히 ‘왜(목적·까닭)’를 놓치기 쉬워요.' },
+        reItem('취재한 말이나 자료를 인용했나요?', 'all', /(["“].+["”]|라고 말했|라고 밝혔|라고 전했|에 따르면|인터뷰|취재)/,
+          '관계자의 말이나 자료를 인용하면 기사의 사실성이 높아져요.',
+          '행사에 참여한 사람의 말을 큰따옴표로 옮기고 ‘~라고 말했다’를 붙여 보세요.', '학생회장 김○○ 학생은 “친구에게 고마운 마음을 전하는 시간이 되었다”라고 말했다.'),
+        { label: '사실을 객관적으로 전달했나요?',
+          desc: '기자의 느낌이나 의견이 아니라 일어난 사실을 전해요.',
+          custom: ctx => { const subj = ctx.all.filter(s => SUBJ_RE.test(s.text) && !/["“]/.test(s.text)); return { ok: subj.length === 0, ev: subj.slice(0, 3), note: subj.length ? `기자의 느낌·생각이 드러난 문장이 ${subj.length}개 있어요.` : '' }; },
+          guide: '‘정말 좋았다’, ‘~라고 생각한다’ 같은 표현은 빼고, 사실이나 인용으로 바꿔 보세요.' },
+      ] },
+      { name: '전체', items: [paraItem('전문과 본문으로 문단을 나누었나요?', '첫 문단(전문)에 요약을 쓰고, 자세한 내용은 다음 문단(본문)에 나누어 써 보세요.')] },
+    ],
+  },
+  notice: {
+    label: '안내문',
+    parts: '처음(안내 목적)–중간(안내 내용)–끝(당부·문의)',
+    sections: [
+      { name: '형식', items: [
+        titleItem('무엇을 안내하는지 드러나는 제목이 있나요?', '제목만 보고도 무엇에 대한 안내인지 알 수 있어야 해요.',
+          '첫 줄에 ‘○○ 안내’처럼 제목을 써 보세요.', '2학년 체험 학습 안내'),
+        { label: '안내 내용을 항목별로 알아보기 쉽게 정리했나요?',
+          desc: '일시, 장소, 대상처럼 항목을 나누어 줄을 바꿔 쓰면 한눈에 알아볼 수 있어요.',
+          custom: ctx => {
+            const lines = ctx.text.split('\n').filter(l => /^\s*([-•·○●※▶◆□■*]|\d+[.)]|[가-하][.)]|[가-힣 ]{1,8}\s?:)/.test(l));
+            return { ok: lines.length >= 3, note: `항목으로 정리한 줄: ${lines.length}개` };
+          },
+          guide: '‘일시: ~’, ‘장소: ~’, ‘준비물: ~’처럼 항목마다 줄을 바꿔 정리해 보세요.', ex: '일시: 11월 28일(금) 오전 9시 / 장소: 학교 강당' },
+        styleItem('polite', '읽는 사람을 높이는 말로 썼나요?', '안내문은 읽는 사람에게 정중하게 알리는 글이라 ‘~합니다’, ‘~바랍니다’처럼 높여 써요.',
+          '‘~해라’, ‘~한다’를 ‘~해 주십시오’, ‘~합니다’로 바꿔 보세요.', '준비물을 챙겨라. → 준비물을 꼭 챙겨 주시기 바랍니다.'),
+      ] },
+      { name: '내용', items: [
+        reItem('안내하는 목적을 밝혔나요?', 'intro', /(안내|알려|알립니다|알리|위해|위하여|목적|안녕|다음과 같이)/,
+          '무엇을 왜 안내하는지 처음에 밝혀요.', '‘~을 다음과 같이 안내합니다.’로 시작해 보세요.', '2학년 체험 학습을 다음과 같이 안내합니다.'),
+        reItem('일시(날짜·시간)를 정확하게 밝혔나요?', 'all', /(\d+\s?(월|일|시|분)|요일|일시|기간|날짜)/,
+          '언제인지 날짜와 시간을 정확하게 써요.', '‘일시: ○월 ○일(○요일) ○시’처럼 써 보세요.', '일시: 11월 28일(금) 오전 9시~오후 3시'),
+        reItem('장소를 밝혔나요?', 'all', /(장소|에서|교실|강당|운동장|도서관|체육관|\d+\s?층|\d+\s?호|정문|후문)/,
+          '어디에서 하는지 정확한 장소를 써요.', '‘장소: ○○’처럼 써 보세요.', '장소: 국립부여박물관'),
+        reItem('대상·준비물·참여 방법을 밝혔나요?', 'all', /(대상|준비물|방법|신청|참가|접수|지참|챙겨|복장|비용|참여)/,
+          '누가, 무엇을 준비해서, 어떻게 참여하는지 알려 줘요.', '‘대상’, ‘준비물’, ‘신청 방법’ 항목을 더해 보세요.', '준비물: 필기도구, 도시락, 물'),
+        reItem('주의할 점이나 문의할 곳을 밝혔나요?', 'all', /(주의|유의|반드시|꼭|금지|마십시오|말아 주|문의|연락|전화|담당)/,
+          '꼭 지켜야 할 점과 궁금할 때 물어볼 곳을 알려 줘요.', '끝에 ‘유의 사항’과 ‘문의: ○○ 선생님(교무실)’을 써 보세요.', '문의: 2학년 부장 선생님(교무실 ☎ 123-4567)'),
+      ] },
+    ],
+  },
+
+  /* ----- 설득 ----- */
+  proposal: {
+    label: '건의문',
+    parts: '처음–중간–끝',
+    sections: [
+      { name: '형식', items: [
+        reItem('건의를 받는 사람이 드러나나요?', 'full', /(께\s*$|께,|에게|님|선생님|교장|교감|구청장|시장|군수|의원|담당자|관계자)/,
+          '문제를 해결할 수 있는 사람(기관)에게 건의해요.', '첫머리에 ‘교장 선생님께’처럼 받는 사람을 밝혀 보세요.', '존경하는 교장 선생님께'),
+        reItem('인사와 자기소개를 했나요?', 'all', /(안녕하십니까|안녕하세요|저는|저희는|학생입니다|입니다|올립니다)/,
+          '정중하게 인사하고 내가 누구인지 밝혀요.', '‘안녕하십니까? 저는 ○학년 ○반 ○○○입니다.’처럼 써 보세요.', '안녕하십니까? 저는 2학년 3반 학생 김민지입니다.'),
+        reItem('끝인사와 쓴 날짜·쓴 사람을 밝혔나요?', 'all', /(감사합니다|고맙습니다|올림|드림|일동|\d+\s?년|\d+\s?월\s?\d+\s?일)/,
+          '끝에 감사 인사를 하고, 날짜와 쓴 사람을 밝혀요.', '‘읽어 주셔서 감사합니다.’ 다음에 날짜와 ‘○○○ 올림’을 써 보세요.', '2026년 11월 19일 / 2학년 3반 김민지 올림'),
+        styleItem('polite', '예의 바른 높임 표현을 썼나요?', '건의문은 웃어른이나 기관에 쓰므로 ‘~습니다’처럼 정중하게 써요.',
+          '‘~해야 한다’, ‘~해라’를 ‘~해 주시기 바랍니다’처럼 바꿔 보세요.', '의자를 바꿔야 한다. → 의자를 바꿔 주시기를 부탁드립니다.'),
+      ] },
+      { name: '내용', items: [
+        reItem('문제 상황을 구체적으로 밝혔나요?', 'all', /(현재|지금|요즘|최근|불편|문제|어려움|위험|부족|낡|고장|좁|많아|힘들)/,
+          '무엇이 왜 문제인지 겪은 일이나 사실로 보여 줘요.', '언제, 어디서, 어떤 불편이 있는지 구체적으로 써 보세요.', '점심시간마다 급식실 앞 복도가 좁아 학생들이 부딪히는 일이 많습니다.'),
+        reItem('건의 내용(해결 방안)이 분명한가요?', 'all', /(건의|해 주시|해 주셨으면|주시기|바랍니다|부탁|요청|했으면 좋겠|마련|설치|바꿔|늘려)/,
+          '무엇을 해 달라는 것인지 분명하게 밝혀요.', '‘~을 ~해 주시기를 건의합니다.’처럼 바라는 점을 분명하게 써 보세요.', '급식실 앞 복도에 오가는 길을 나누는 선을 그어 주시기를 건의합니다.'),
+        reItem('건의를 받아들이면 좋아지는 점(기대 효과)을 밝혔나요?', 'all', /(그러면|그렇게 되면|효과|도움|좋아질|좋아지|안전해|줄어들|줄어|늘어나|편리|기대)/,
+          '건의가 이루어지면 무엇이 좋아지는지 밝히면 설득력이 커져요.', '‘그렇게 되면 ~할 것입니다.’처럼 기대 효과를 써 보세요.', '그렇게 되면 부딪히는 사고가 줄고 점심시간이 더 안전해질 것입니다.'),
+        reItem('실천할 수 있는 구체적인 방법을 제시했나요?', 'all', /(방법|예를 들어|구체적으로|먼저|그리고|비용|예산|시간|장소|함께|학생회)/,
+          '들어주는 쪽이 실제로 할 수 있는 방법을 제시하면 받아들여지기 쉬워요.', '필요한 물건, 장소, 시간 등 실천 방법을 구체적으로 덧붙여 보세요.' ),
+      ] },
+    ],
+  },
+  editorial: {
+    label: '사설',
+    parts: '서론–본론–결론',
+    sections: [
+      { name: '형식', items: [
+        titleItem('주장을 담은 제목이 있나요?', '사설의 제목은 글쓴이의 주장을 짧게 담아요.',
+          '첫 줄에 주장을 압축한 제목을 써 보세요.', '청소년 휴대폰 사용, 규제보다 교육이 먼저다'),
+        styleItem('plain', '문장 끝을 ‘~다’로 맞춰 썼나요?', '사설은 신문의 공식 의견이라 ‘~해야 한다’, ‘~이다’처럼 간결하고 단호하게 써요.',
+          '‘~합니다’, ‘~해요’를 ‘~한다’로 바꿔 보세요.', '노력해야 합니다. → 노력해야 한다.'),
+      ] },
+      { name: '서론', items: [
+        reItem('사회적 쟁점(시사 문제)을 제시했나요?', 'intro', /(최근|지난|이번|요즘|논란|사건|사고|정부|발표|사회|우리 사회|문제|현상|늘고|증가)/,
+          '요즘 사회에서 문제가 되는 사건이나 쟁점으로 시작해요.', '최근에 있었던 사건이나 발표를 소개하며 시작해 보세요.', '최근 교육부가 수업 중 휴대폰 사용을 금지하는 방안을 발표했다.'),
+        reItem('글쓴이의 입장(주장)이 분명한가요?', 'all', CLAIM_RE, '쟁점에 대한 신문사의 입장을 분명하게 밝혀요.',
+          '‘~해야 한다’로 끝나는 주장 문장을 써 보세요.', '규제에 앞서 올바른 사용 습관을 기르는 교육이 먼저 이루어져야 한다.'),
+      ] },
+      { name: '본론', items: [
+        reItem('문제의 원인이나 근거를 분석했나요?', 'body', /(때문|원인|이유|근거|문제는|조사|통계|따르면|\d+\s?(%|퍼센트|명))/,
+          '왜 그런 문제가 생겼는지, 주장이 왜 옳은지 근거를 들어 분석해요.', '조사 결과나 통계를 들어 원인을 분석해 보세요.'),
+        reItem('반대 의견을 고려했나요?', 'body', /(물론|일부에서는|반면|반대|하지만|그러나|그렇지만|우려|라는 의견|라는 주장)/,
+          '반대 의견을 소개하고 반박하면 주장이 더 공정하고 탄탄해져요.', '‘물론 ~라는 의견도 있다. 그러나 ~’ 형식으로 반대 의견을 다뤄 보세요.', '물론 규제가 필요하다는 의견도 있다. 그러나 규제만으로는 습관이 바뀌지 않는다.'),
+      ] },
+      { name: '결론', items: [
+        reItem('해결 방안을 제시하거나 촉구했나요?', 'concl', /(해야 한다|해야 할 것|야 한다|필요하다|촉구|바란다|마련해야|나서야|기대한다)/,
+          '마지막에 해결 방안을 제시하고 관련 기관이나 사회에 실천을 촉구해요.', '‘~은 ~을 서둘러 마련해야 한다.’처럼 촉구하는 문장으로 마무리해 보세요.'),
+      ] },
+      { name: '전체', items: [paraItem('서론–본론–결론으로 문단을 나누었나요?', '쟁점 제시, 근거와 반론, 해결 방안이 바뀌는 곳에서 문단을 나눠 보세요.')] },
+    ],
+  },
+  ad: {
+    label: '광고',
+    parts: '표제–본문–행동 유도',
+    sections: [
+      { name: '형식', items: [
+        { label: '눈길을 끄는 표제(헤드라인)가 있나요?',
+          desc: '광고는 짧고 인상적인 표제로 시선을 끌어요.',
+          custom: ctx => { const t = ctxTitle(ctx) || ctx.all[0]; const ok = !!t && t.text.length <= 25; return { ok, ev: t ? [t] : [], note: t ? `표제 길이: ${t.text.length}자` : '' }; },
+          guide: '첫 줄에 25자 이내의 짧고 기억에 남는 표제를 써 보세요.', ex: '하루 10분, 책이 나를 바꾼다' },
+        { label: '문장을 짧고 간결하게 썼나요?',
+          desc: '광고 문장은 짧을수록 기억에 잘 남아요.',
+          custom: ctx => { const longS = ctx.all.filter(s => s.text.length > 40); return { ok: longS.length === 0, ev: longS.slice(0, 3), note: longS.length ? `40자가 넘는 문장: ${longS.length}개` : '' }; },
+          guide: '긴 문장은 둘로 나누거나 꼭 필요한 말만 남겨 보세요.' },
+        reItem('표현 기법(질문·반복·비유·감탄)을 활용했나요?', 'full', /(\?|!|처럼|같은|마치|듯)/,
+          '물음, 감탄, 비유, 반복 같은 표현을 쓰면 광고가 인상 깊어져요.', '‘아직도 ~하세요?’처럼 질문으로 시작하거나 비유를 넣어 보세요.', '아직도 쉬는 시간마다 휴대폰만 보나요?'),
+      ] },
+      { name: '내용', items: [
+        reItem('알리려는 대상(상품·행사·캠페인)의 특징과 장점이 드러나나요?', 'all', /(특징|장점|좋은|좋아|더 |새로운|건강|편리|안전|할인|무료|할 수 있|도움|즐거|쉽게)/,
+          '무엇이 좋은지, 다른 것과 무엇이 다른지 보여 줘요.', '대상의 좋은 점을 두세 가지 짧게 써 보세요.', '점심시간 도서관에서는 누구나 무료로 새 책을 빌릴 수 있어요.'),
+        reItem('필요한 정보(기간·장소·연락처 등)를 밝혔나요?', 'all', /(\d|원|전화|연락|누리집|홈페이지|기간|장소|문의|신청|위치)/,
+          '언제, 어디서, 어떻게 이용하는지 알려 줘야 행동으로 이어져요.', '기간, 장소, 신청 방법을 덧붙여 보세요.', '11월 한 달, 학교 도서관(본관 3층)'),
+        reItem('행동을 이끄는 말이 있나요?', 'all', /(하세요|해 보세요|하십시오|합시다|하자|보자|지금|바로|오늘|함께|참여|신청|구매|방문|만나 보|놓치지)/,
+          '읽는 사람이 바로 행동하도록 권하는 말로 끝맺어요.', '‘지금 바로 ~하세요!’처럼 행동을 권하는 문장을 넣어 보세요.', '오늘 점심, 도서관에서 만나요!'),
+        { label: '지나친 과장 표현은 없나요?',
+          desc: '광고도 사실에 바탕을 두어야 믿을 수 있어요. 지나친 과장은 오히려 신뢰를 잃게 해요.',
+          custom: ctx => { const ev = ctx.all.filter(s => /(100\s?%|무조건|절대|완벽|세계 최고|최고의|누구나 다|모든 사람이|반드시 [가-힣]+됩니다)/.test(s.text)); return { ok: ev.length === 0, ev: ev.slice(0, 3), note: ev.length ? `과장으로 보일 수 있는 문장: ${ev.length}개` : '지나친 과장 표현이 보이지 않아요.' }; },
+          guide: '‘무조건’, ‘100%’, ‘완벽’ 같은 말 대신 사실에 맞는 표현을 써 보세요.' },
+      ] },
+    ],
+  },
+
+  /* ----- 친교 및 정서 표현 ----- */
+  diary: {
+    label: '일기',
+    parts: '처음–중간–끝',
+    sections: [
+      { name: '형식', items: [
+        reItem('날짜(와 요일·날씨)를 썼나요?', 'full', /(\d+\s?월\s?\d+\s?일|\d+\.\s?\d+\.|요일|날씨|맑음|흐림|비 옴|눈 옴|맑은|흐린)/,
+          '일기는 언제 쓴 글인지 날짜를 먼저 밝혀요.', '첫 줄에 ‘11월 19일 수요일, 날씨: 맑음’처럼 써 보세요.', '2026년 11월 19일 수요일 / 날씨: 쌀쌀하지만 맑음'),
+        { label: '하루의 일을 나의 입장에서 썼나요?',
+          desc: '일기는 내가 겪고 생각한 것을 솔직하게 쓰는 글이에요.',
+          custom: ctx => { const ev = ctx.all.filter(s => PAST_RE.test(s.text)); return { ok: ev.length >= 2, ev: ev.slice(0, 2), note: `겪은 일을 나타낸 문장: ${ev.length}개` }; },
+          guide: '오늘 있었던 일 가운데 기억에 남는 일을 골라 일어난 차례대로 써 보세요.' },
+      ] },
+      { name: '내용', items: [
+        reItem('가장 기억에 남는 일을 구체적으로 썼나요?', 'all', /(그때|그 순간|그날|가장|기억에 남|말씀|말했|["“”‘’]|웃었|울었|표정)/,
+          '하루 일을 모두 나열하기보다 한 가지 일을 골라 자세하게 써요.', '그때 들은 말, 표정, 행동을 넣어 장면을 자세히 써 보세요.'),
+        { label: '그 일에 대한 생각이나 느낌을 썼나요?',
+          desc: '있었던 일만 쓰지 말고 그때의 생각과 느낌을 함께 써요.',
+          custom: ctx => { const ev = ctx.all.filter(s => { EMO_RE.lastIndex = 0; return EMO_RE.test(s.text) || /(생각|느꼈|느낌|싶었)/.test(s.text); }); return { ok: ev.length > 0, ev: ev.slice(0, 2), note: `생각·느낌을 나타낸 문장: ${ev.length}개` }; },
+          guide: '‘~해서 ~한 기분이 들었다’처럼 그때의 마음을 써 보세요.' },
+        reItem('반성이나 다짐으로 마무리했나요?', 'concl', /(반성|다짐|내일|앞으로|다음에는|다음부터|해야겠|하겠다|할 것이다|겠다|깨달|알게)/,
+          '하루를 돌아보며 반성하거나 다짐하는 말로 마무리해요.', '‘내일은 ~해야겠다.’처럼 다짐으로 끝내 보세요.', '내일은 먼저 친구에게 사과해야겠다.'),
+      ] },
+    ],
+  },
+  essay: {
+    label: '수필',
+    parts: '처음–중간–끝',
+    sections: [
+      { name: '처음', items: [
+        reItem('글감(소재)을 흥미롭게 소개했나요?', 'intro', /(나는|내가|우리|어느 날|어릴 적|어렸을|요즘|문득|오늘|\?)/,
+          '일상에서 만난 글감을 자연스럽게 꺼내며 시작해요.', '어느 날 문득 떠오른 장면이나 질문으로 시작해 보세요.', '등굣길 담벼락 틈에서 민들레 한 송이를 보았다.'),
+      ] },
+      { name: '중간', items: [
+        { label: '글쓴이가 직접 겪은 일이 드러나나요?',
+          desc: '수필은 글쓴이의 실제 경험을 바탕으로 써요.',
+          custom: ctx => { const ev = ctx.all.filter(s => PAST_RE.test(s.text)); return { ok: ev.length >= 2, ev: ev.slice(0, 2), note: `겪은 일을 나타낸 문장: ${ev.length}개` }; },
+          guide: '언제, 어디서 무엇을 겪었는지 장면이 떠오르게 써 보세요.' },
+        reItem('개성 있는 표현(비유·묘사)을 썼나요?', 'all', /(처럼|같이|마치|듯|듯이|같은|소리|냄새|빛|색|반짝|따스|차가)/,
+          '비유나 감각적 묘사를 쓰면 글쓴이만의 개성이 드러나요.', '보고, 듣고, 느낀 것을 비유를 넣어 표현해 보세요.', '민들레는 작은 해님처럼 노랗게 웃고 있었다.'),
+      ] },
+      { name: '끝', items: [
+        reItem('경험에서 얻은 생각이나 깨달음이 있나요?', 'all', /(깨달|알게 되|알게 됐|생각하게 되|배웠|의미|소중|돌아보|느꼈다|느끼게)/,
+          '수필은 경험을 통해 얻은 생각이나 삶의 깨달음을 담아요.', '‘그 일로 ~을 깨달았다’처럼 경험의 의미를 써 보세요.', '작은 틈에서도 꽃을 피우는 민들레를 보며, 어려움 속에서도 포기하지 않는 마음을 배웠다.'),
+      ] },
+      { name: '전체', items: [
+        styleItem('plain', '문체를 한 가지로 맞췄나요?', '수필은 보통 ‘~했다’ 같은 한다체로 차분하게 써요.', '‘~했어요’, ‘~합니다’를 ‘~했다’로 맞춰 보세요.'),
+        paraItem('처음–중간–끝으로 문단을 나누었나요?', '글감 소개, 경험, 깨달음이 바뀌는 곳에서 문단을 나눠 보세요.'),
+      ] },
+    ],
+  },
+  review: {
+    label: '감상문',
+    parts: '처음–중간–끝',
+    sections: [
+      { name: '처음', items: [
+        reItem('작품 정보(제목·지은이 등)를 밝혔나요?', 'full', /([『「《〈<'‘"“].+[』」》〉>'’"”]|지은이|작가|감독|글쓴이|시인|화가|출판|책|영화|작품|소설|노래|그림|공연|전시)/,
+          '어떤 작품을 감상했는지 제목과 지은이를 밝혀요.', '‘○○(지은이)의 「○○」를 읽고’처럼 작품 정보를 써 보세요.', '황선미 작가의 『마당을 나온 암탉』을 읽었다.'),
+        reItem('작품을 감상하게 된 계기를 썼나요?', 'intro', /(계기|읽게 되|보게 되|듣게 되|추천|소개|숙제|수업 시간|도서관|제목이|표지)/,
+          '왜 이 작품을 읽게(보게) 되었는지 쓰면 자연스럽게 시작할 수 있어요.', '‘~에서 추천을 받아 읽게 되었다.’처럼 계기를 써 보세요.'),
+      ] },
+      { name: '중간', items: [
+        reItem('작품의 내용(줄거리)을 간추렸나요?', 'all', /(주인공|이야기|내용|줄거리|장면|등장|인물|결국|처음에는)/,
+          '감상을 이해할 수 있을 만큼 내용을 짧게 간추려요.', '주인공이 누구이고 어떤 일을 겪는지 두세 문장으로 간추려 보세요.'),
+        reItem('인상 깊은 부분을 골라 썼나요?', 'all', /(인상 깊|기억에 남|가장|감동|장면|구절|대사|부분)/,
+          '가장 인상 깊은 장면이나 구절을 골라 구체적으로 써요.', '‘가장 인상 깊었던 장면은 ~이다.’처럼 써 보세요.'),
+        { label: '줄거리보다 나의 생각·느낌을 중심으로 썼나요?',
+          desc: '감상문은 줄거리 소개가 아니라 작품을 보고 든 나의 생각과 느낌이 중심이에요.',
+          custom: ctx => {
+            const feel = ctx.all.filter(s => { EMO_RE.lastIndex = 0; return EMO_RE.test(s.text) || /(생각|느꼈|느낌|싶었|싶다|왜냐하면|때문|눈물|인상 깊|깨달|대단|놀라|공감|안타까|부러)/.test(s.text); });
+            const rate = ctx.all.length ? feel.length / ctx.all.length : 0;
+            return { ok: rate >= 0.3, ev: feel.slice(0, 2), note: `생각·느낌 문장: ${feel.length} / ${ctx.all.length}개 (${Math.round(rate * 100)}%)` };
+          },
+          guide: '인상 깊은 부분마다 ‘왜 그렇게 느꼈는지’를 나의 경험과 연결해 써 보세요.' },
+      ] },
+      { name: '끝', items: [
+        reItem('작품이 나에게 준 의미나 평가로 마무리했나요?', 'concl', /(알게|깨달|배웠|추천|다시|앞으로|의미|교훈|평가|소중|생각하게|바뀌)/,
+          '작품을 통해 달라진 생각, 깨달음, 작품에 대한 평가로 마무리해요.', '‘이 작품을 읽고 ~을 깨달았다.’처럼 마무리해 보세요.'),
+      ] },
+      { name: '전체', items: [paraItem('처음–중간–끝으로 문단을 나누었나요?', '작품 소개, 내용과 감상, 정리가 바뀌는 곳에서 문단을 나눠 보세요.')] },
+    ],
+  },
 };
+
+// 글의 목적 → 글의 유형 (통일성 점검은 목적별로)
+const PURPOSES = {
+  info: { label: '정보 전달', types: ['explain', 'report', 'news', 'notice'] },
+  persuade: { label: '설득', types: ['argue', 'proposal', 'editorial', 'ad'] },
+  emotion: { label: '친교 및 정서 표현', types: ['letter', 'diary', 'essay', 'review'] },
+};
+const purposeOf = type => Object.keys(PURPOSES).find(p => PURPOSES[p].types.includes(type));
 
 // 문단 나누기: 줄 바꿈 기준 (빈 줄은 문단이 아님). 제목 줄은 뺀다.
 // gapBefore: 바로 앞 문단과의 사이에 빈 줄이 있음 · indent: 첫머리를 두 칸 이상 들여 씀
@@ -1628,7 +1961,8 @@ function analyzeUnity(ctx, topic) {
 }
 
 /** 통일성 점검 항목 (글 유형에 따라 한 가지가 달라짐) */
-function unitySection(genre, u, ctx) {
+function unitySection(type, u, ctx) {
+  const genre = { info: 'explain', persuade: 'argue', emotion: 'heart' }[purposeOf(type)];   // 글의 목적에 따라 통일성 점검이 달라짐
   const directOf = list => list.filter(s => u.relOf(s).direct);
   const items = [
     { label: '글 전체가 주제에 맞게 쓰였나요?',
@@ -1648,7 +1982,7 @@ function unitySection(genre, u, ctx) {
         return { ok: ev.length === 0, ev: ev.slice(0, 4),
           note: !ev.length ? '주제와 동떨어진 문장이 보이지 않아요.'
             : [u.off.length ? `주제와 이어지는 낱말이 잘 보이지 않는 문장이 ${u.off.length}개 있어요. 정말 주제와 관계있는지 다시 읽어 보세요.` : '',
-               mine.length ? `설명 대상이 아니라 나의 느낌·생각을 말한 문장이 ${mine.length}개 있어요.` : ''].filter(Boolean).join(' ') };
+               mine.length ? `전달할 정보가 아니라 나의 느낌·생각을 말한 문장이 ${mine.length}개 있어요.` : ''].filter(Boolean).join(' ') };
       },
       guide: { argue: '주장이나 근거와 관계없는 문장은 빼거나, 주장을 뒷받침하도록 고쳐 써 보세요.',
                explain: '설명 대상과 관계없는 내용이나 나의 느낌은 빼고, 대상에 대한 사실로 바꿔 써 보세요.',
@@ -1668,10 +2002,10 @@ function unitySection(genre, u, ctx) {
       guide: '주제와 멀어진 문단은 주제와 이어지도록 중심 문장을 고치거나, 다른 문단과 합치거나 빼 보세요.' });
   }
   if (genre === 'argue') {
-    items.push({ label: '나의 주장이 주제와 일치하나요?',
-      desc: '주장하는 글에서는 주장 문장이 곧 글의 주제예요. 서론과 결론의 주장이 같아야 해요.',
+    items.push({ label: type === 'ad' ? '전하려는 메시지가 주제와 일치하나요?' : type === 'proposal' ? '건의 내용이 주제와 일치하나요?' : '나의 주장이 주제와 일치하나요?',
+      desc: '설득하는 글에서는 주장(바라는 점)이 곧 글의 주제예요. 처음과 끝의 주장이 같아야 해요.',
       custom: () => {
-        const claims = ctx.all.filter(s => CLAIM_RE.test(s.text));
+        const claims = ctx.all.filter(s => CLAIM_RE.test(s.text) || /(세요|십시오|건의|주시기|부탁)/.test(s.text));
         const match = directOf(claims);
         return { ok: match.length > 0, ev: (match.length ? match : claims).slice(0, 3),
           note: !claims.length ? '주장 문장(~해야 한다, ~하자)을 찾지 못했어요.' : match.length ? `주제와 같은 주장 문장: ${match.length}개` : '주장 문장에 주제 낱말이 보이지 않아요. 주장이 주제와 같은지 살펴보세요.' };
@@ -1679,8 +2013,8 @@ function unitySection(genre, u, ctx) {
       guide: '서론의 주장 문장과 결론의 당부 문장에 주제를 그대로 담아 보세요. 근거마다 ‘그래서 ~해야 한다’로 주장과 이어지는지도 확인해요.',
       ex: '주제가 ‘휴대폰 사용 시간을 스스로 정하자’라면 → 우리는 휴대폰 사용 시간을 스스로 정해야 한다.' });
   } else if (genre === 'explain') {
-    items.push({ label: '처음과 끝이 같은 대상을 설명하나요?',
-      desc: '설명하는 글은 처음에 소개한 대상을 끝까지 설명하고 정리해요.',
+    items.push({ label: '처음과 끝이 같은 대상을 다루나요?',
+      desc: '정보를 전달하는 글은 처음에 소개한 대상을 끝까지 다루고 정리해요.',
       custom: () => {
         const a = directOf(ctx.intro), b = directOf(ctx.concl);
         return { ok: a.length > 0 && b.length > 0, ev: [...a.slice(0, 1), ...b.slice(0, 1)],
@@ -2221,8 +2555,8 @@ const EMPTY1 = `<div class="empty">
   <p>어색한 어미(~했음), 섞여 쓴 문체, 60자가 넘는 긴 문장,<br>자주 틀리는 맞춤법·띄어쓰기, 어색한 문장 호응을 찾아 줘요.</p>
 </div>`;
 const EMPTY2 = `<div class="empty">
-  <b>글 유형을 고르고 [2단계 점검]을 눌러 보세요.</b>
-  <p>글 유형에 꼭 필요한 짜임(처음·중간·끝)과 내용 요소를<br>점검표로 하나씩 확인할 수 있어요.</p>
+  <b>글의 목적과 유형을 고르고 [2단계 점검]을 눌러 보세요.</b>
+  <p>설명문, 기사문, 건의문, 편지, 감상문처럼 글의 유형에 꼭 필요한<br>구조·형식과 내용을 점검표로 하나씩 확인할 수 있어요.</p>
 </div>`;
 
 function resetResults() {
@@ -2461,8 +2795,8 @@ function runStage2() {
   const genre = $('#genre').value;
   if (!text.trim()) { toast('먼저 왼쪽에 글을 입력해 주세요.'); editor.focus(); return; }
   if (!genre) {
-    toast('위에서 글 유형을 먼저 골라 주세요.');
-    const g = $('#genre');
+    toast($('#purpose').value ? '위에서 글의 유형을 골라 주세요.' : '위에서 글의 목적과 유형을 먼저 골라 주세요.');
+    const g = $('#purpose').value ? $('#genre') : $('#purpose');
     g.focus();
     g.classList.add('attn');
     setTimeout(() => g.classList.remove('attn'), 1600);
@@ -2561,16 +2895,37 @@ function renderStage2() {
   $('#result2').innerHTML = html;
 }
 
+/** 글의 목적을 고르면 그 목적의 글 유형을 채운다 */
+function fillTypes(purpose, type) {
+  const sel = $('#genre');
+  $('#purpose').value = purpose || '';
+  sel.innerHTML = '';
+  sel.add(new Option(purpose ? '— 골라 주세요 —' : '— 목적을 먼저 골라 주세요 —', ''));
+  if (purpose) PURPOSES[purpose].types.forEach(t => sel.add(new Option(CHECKLISTS[t].label, t)));
+  sel.disabled = !purpose;
+  sel.value = type || '';
+}
+
 /* ---------- 예시 글 ---------- */
 const TOPIC_EX = {
-  argue: '예: 휴대폰 사용 시간을 스스로 정하자 (나의 주장)',
   explain: '예: 백혈구의 종류와 하는 일 (설명할 대상)',
-  heart: '예: 아플 때 곁을 지켜 주신 할머니께 감사 (대상과 마음)',
+  report: '예: 우리 학교 학생들의 아침 식사 실태 (조사한 내용)',
+  news: '예: 학생회가 연 친구 사랑 주간 행사 (알릴 사건)',
+  notice: '예: 2학년 체험 학습 일정과 준비물 (안내할 내용)',
+  argue: '예: 휴대폰 사용 시간을 스스로 정하자 (나의 주장)',
+  proposal: '예: 급식실 앞 복도에 오가는 길을 나눠 주세요 (건의 내용)',
+  editorial: '예: 청소년 휴대폰 사용, 규제보다 교육이 먼저다 (주장)',
+  ad: '예: 점심시간 학교 도서관 이용 홍보 (알릴 대상)',
+  letter: '예: 아플 때 곁을 지켜 주신 할머니께 감사 (대상과 마음)',
+  diary: '예: 친구와 다툰 뒤 화해한 날 (오늘의 일과 마음)',
+  essay: '예: 담벼락 틈의 민들레에게서 배운 끈기 (경험과 깨달음)',
+  review: '예: 『마당을 나온 암탉』을 읽고 느낀 꿈의 소중함 (작품과 감상)',
 };
+const SAMPLE_OF = { info: 'explain', persuade: 'argue', emotion: 'letter' };   // 목적별 예시 글
 const SAMPLE_TOPICS = {
   argue: '휴대폰 사용 시간을 스스로 정하자',
   explain: '백혈구의 종류와 하는 일',
-  heart: '아플 때 곁을 지켜 주신 할머니께 감사',
+  letter: '아플 때 곁을 지켜 주신 할머니께 감사',
 };
 const SAMPLES = {
   argue: `휴대폰 사용 시간을 스스로 정하자
@@ -2589,7 +2944,7 @@ const SAMPLES = {
 백혈구는 크게 과립구, 림프구, 단핵구로 나눌수 있다. 과립구는 몸에 들어온 세균을 직접 잡아먹는다. 림프구는 한 번 들어온 병균을 기억했다가 다시 들어오면 빠르게 공격합니다. 백혈구는 적혈구와 달리 모양이 일정하지 않고 핵이 있다. 건강한 사람의 혈액 1마이크로리터에는 약 4천에서 1만 개의 백혈구가 있다.
 
 나는 백혈구가 정말 대단한 것 같다. 이처럼 백혈구는 여러 종류가 힘을 모아 우리 몸을 지킨다.`,
-  heart: `할머니께
+  letter: `할머니께
 
 할머니, 저 민서예요.
 지난여름 방학 때 할머니 댁에 놀러 갔다가 제가 밤새 열이 나서 많이 아팠어요. 할머니께서는 한숨도 주무시지 않고 제 옆에서 물수건을 계속 갈아 주셨어요.
@@ -2678,7 +3033,7 @@ function init() {
     const n = +li.dataset.step;
     if (n === 1) editor.focus();
     else if (n === 2) showTab(1);
-    else if (n === 3) $('#genre').focus();
+    else if (n === 3) ($('#purpose').value ? $('#genre') : $('#purpose')).focus();
     else showTab(2);
   });
 
@@ -2701,24 +3056,34 @@ function init() {
   $('#topic').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); runStage2(); } });
   document.querySelectorAll('[data-rerun]').forEach(b => b.addEventListener('click', () => (b.dataset.rerun === '1' ? runStage1 : runStage2)()));
 
+  $('#purpose').addEventListener('change', e => {
+    fillTypes(e.target.value, '');
+    $('#genre').dispatchEvent(new Event('change'));
+    if (e.target.value) $('#genre').focus();
+  });
   $('#genre').addEventListener('change', e => {
     const v = e.target.value;
-    $('#hint2').textContent = v ? `‘${CHECKLISTS[v].label}’ 점검표와 주제로 살펴봐요.` : '위에서 글 유형을 먼저 골라 주세요.';
-    $('#topic').placeholder = TOPIC_EX[v] || TOPIC_EX.argue;
+    const p = $('#purpose').value;
+    $('#hint2').textContent = v ? `‘${CHECKLISTS[v].label}’ 점검표와 주제로 살펴봐요.` : p ? '위에서 글의 유형을 골라 주세요.' : '위에서 글의 목적과 유형을 먼저 골라 주세요.';
+    $('#typeHint').textContent = v ? `${PURPOSES[p].label} › ${CHECKLISTS[v].label}` : '2단계 점검 전에 골라 주세요.';
+    $('#topic').placeholder = TOPIC_EX[v] || '예: 이 글에서 말하려는 중심 내용';
     if (state.s2 && v) runStage2();
     updateSteps();
   });
 
   $('#btnSample').addEventListener('click', () => {
     if (editor.value.trim() && !confirm('지금 쓴 글을 지우고 예시 글을 넣을까요?')) return;
-    const g = $('#genre').value || 'argue';
-    $('#genre').value = g;
+    const cur = $('#genre').value;
+    const g = SAMPLES[cur] ? cur : SAMPLE_OF[$('#purpose').value] || 'argue';
+    fillTypes(purposeOf(g), g);
     $('#genre').dispatchEvent(new Event('change'));
     editor.value = SAMPLES[g];
     $('#topic').value = SAMPLE_TOPICS[g];
     updateStats();
     updateSaveState();
-    toast(`‘${CHECKLISTS[g].label}’ 예시 글을 넣었어요. [1단계 점검]을 눌러 보세요.`);
+    toast(cur && cur !== g
+      ? `‘${CHECKLISTS[cur].label}’ 예시 글은 아직 없어서 ‘${CHECKLISTS[g].label}’ 예시 글을 넣었어요.`
+      : `‘${CHECKLISTS[g].label}’ 예시 글을 넣었어요. [1단계 점검]을 눌러 보세요.`);
   });
 
   $('#btnCopy').addEventListener('click', async () => {
@@ -2761,7 +3126,7 @@ function init() {
       return;
     }
     const go = e.target.closest('[data-goto]');
-    if (go) { showTab(2); if (!$('#genre').value) $('#genre').focus(); return; }
+    if (go) { showTab(2); if (!$('#genre').value) ($('#purpose').value ? $('#genre') : $('#purpose')).focus(); return; }
   });
   r1.addEventListener('change', e => {
     if (e.target.name === 'style') {
