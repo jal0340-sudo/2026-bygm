@@ -16,7 +16,7 @@
  * 학생 비밀번호는 원문이 아니라 해시(SHA-256 + 솔트)로만 '스크립트 속성'에 보관합니다.
  */
 
-const VERSION = 3;
+const VERSION = 4;
 const FOLDER_NAME = '글틔움';
 const LIST_DOC = '글틔움 수업 코드 목록';
 const MAX_LEN = 50000;     // 글 한 편의 최대 글자 수
@@ -24,13 +24,17 @@ const MAX_FAIL = 5;        // 비밀번호를 이만큼 틀리면
 const LOCK_SEC = 300;      // 이 시간(초) 동안 로그인을 막음
 const EXPIRE_DAYS = 365;   // 이 기간 동안 새로 저장된 글이 없으면 수업 연결 해제
 
-/** 요청은 모두 POST: {"action":"ping"|"bind"|"login"|"register"|"save", ...} */
+/** 요청은 모두 POST: {"action":"ping"|"bind"|"rename"|"students"|"resetStudent"|"unbind"|"login"|"register"|"save", ...} */
 function doPost(e) {
   try {
     const b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (b.action === 'ping') return json_(ping_(b.name));
     if (b.action === 'bind') return json_(bind_(b.code, b.name, b.mgmt));
     if (b.action === 'rename') return json_(rename_(b.code, b.name, b.mgmt));
+    // 아래 셋은 수업을 개설한 선생님용 (관리 비밀번호 필요)
+    if (b.action === 'students') return json_(students_(b.code, b.mgmt));
+    if (b.action === 'resetStudent') return json_(resetStudent_(b.code, b.mgmt, b.who));
+    if (b.action === 'unbind') return json_(unbind_(b.code, b.mgmt));
     const cls = getClass_(b.code);
     const who = who_(b.id, b.name);
     const pw = String(b.pw || '');
@@ -108,6 +112,60 @@ function rename_(code, name, mgmt) {
     p.setProperty('class:' + cls.code, JSON.stringify(c));
     writeListDoc_();
     return { ok: true, name: name, renamed: renamed };
+  });
+}
+
+/* ---------- 선생님: 학생 명단 · 로그인 기록 삭제 · 수업 삭제 ---------- */
+
+/** 관리 비밀번호 확인 (수업 개설 때 정한 비밀번호) */
+function checkMgmt_(code, mgmt) {
+  mgmt = cleanMgmt_(mgmt);
+  const stored = props_().getProperty('mgr:' + code);
+  if (!stored) fail_('NOMGR', '이 저장 서버에 관리 비밀번호가 없는 수업이에요.');
+  checkSecret_('mfail:' + code, stored, mgmt, 'WRONG', '관리 비밀번호가 맞지 않아요.');
+}
+
+/** 이 수업에 로그인(비밀번호 등록)한 학생 명단과 마지막 저장 시각 */
+function students_(code, mgmt) {
+  const cls = getClass_(code);
+  checkMgmt_(cls.code, mgmt);
+  const all = props_().getProperties();
+  const pre = 'pw:' + cls.code + ':';
+  const list = Object.keys(all).filter(k => k.indexOf(pre) === 0).map(k => {
+    const who = k.slice(pre.length);
+    const i = who.indexOf(' ');
+    return { who: who, id: who.slice(0, i), name: who.slice(i + 1), saved: all['at:' + docTitle_(cls, who)] || '' };
+  }).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : (a.name < b.name ? -1 : 1));
+  return { ok: true, name: cls.name, students: list };
+}
+
+/** 학생 로그인 기록(비밀번호) 삭제: 글 문서는 그대로 두므로, 학생이 새 비밀번호로 로그인해 저장하면 같은 문서에 덮어쓴다 */
+function resetStudent_(code, mgmt, who) {
+  const cls = getClass_(code);
+  checkMgmt_(cls.code, mgmt);
+  who = String(who || '');
+  const key = pwKey_(cls, who);
+  return withLock_(() => {
+    if (!props_().getProperty(key)) fail_('NOSTUDENT', '이미 삭제되었거나 없는 학생이에요.');
+    props_().deleteProperty(key);
+    CacheService.getScriptCache().remove('fail:' + cls.code + ':' + who);
+    return { ok: true, who: who };
+  });
+}
+
+/** 수업 삭제: 이 서버에서 수업 연결·관리 비밀번호·학생 로그인 기록을 지운다 (학생 글 문서는 드라이브에 남김) */
+function unbind_(code, mgmt) {
+  code = cleanCode_(code);
+  checkMgmt_(code, mgmt);
+  return withLock_(() => {
+    const p = props_();
+    const all = p.getProperties();
+    let n = 0;
+    Object.keys(all).forEach(k => {
+      if (k === 'class:' + code || k === 'mgr:' + code || k.indexOf('pw:' + code + ':') === 0) { p.deleteProperty(k); if (k.indexOf('pw:') === 0) n++; }
+    });
+    writeListDoc_();
+    return { ok: true, students: n };
   });
 }
 
@@ -333,7 +391,8 @@ function listClasses() {
   Logger.log(list.length ? list.map(c => c.name + ' — ' + c.code + ' (학생 ' + all.filter(k => k.indexOf('pw:' + c.code + ':') === 0).length + '명)').join('\n') : '연결된 수업이 없어요.');
 }
 
-/** 학생이 비밀번호를 잊었을 때: 아래 따옴표 안에 '수업 코드'와 '학번 이름'을 쓰고 실행하세요.
+/** 학생이 비밀번호를 잊었을 때: 글틔움 › 선생님 설정 › 3번에서 [로그인 기록 삭제]를 누르면 됩니다.
+ *  편집기에서 직접 하려면 아래 따옴표 안에 '수업 코드'와 '학번 이름'을 쓰고 실행하세요.
  *  비밀번호만 지워지고 글은 그대로 남습니다. 학생은 다음 로그인 때 새 비밀번호를 정합니다. */
 function resetPassword() {
   const CODE = 'ABC234';

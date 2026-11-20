@@ -6,7 +6,7 @@
  * (save-server/Code.gs, 선생님 본인 계정에 배포)로 바로 갑니다.
  *
  * - 수업 코드는 다른 수업과 겹치지 않게 자동으로 만듭니다.
- * - 개설된 수업은 누구도 지울 수 없고, 목록으로 확인만 할 수 있습니다.
+ * - 개설된 수업은 개설한 선생님만 관리 비밀번호로 지울 수 있고, 다른 선생님은 목록으로 확인만 할 수 있습니다.
  * - 1년 동안 새로 저장된 글이 없으면 수업과 수업 코드를 자동으로 지우고 저장 서버 연결을 끊습니다.
  *
  * 다시 배포하는 방법은 apps-script/설치안내.md 를 보세요.
@@ -33,6 +33,7 @@ function doPost(e) {
     if (b.action === 'create') return json_(create_(b.name, b.url, b.mgmt));
     if (b.action === 'find') return json_(find_(b.name, b.mgmt));
     if (b.action === 'rename') return json_(rename_(b.code, b.name, b.mgmt));
+    if (b.action === 'remove') return json_(remove_(b.code, b.mgmt));
     if (b.action === 'list') return json_(list_());
     throw new Error('알 수 없는 요청이에요.');
   } catch (err) {
@@ -100,7 +101,7 @@ function find_(name, mgmt) {
     named++;
     if (!c.mgr) return;
     const i = c.mgr.indexOf(':');
-    if (hash_(c.mgr.slice(0, i), mgmt) === c.mgr.slice(i + 1)) found.push({ code: k.slice(2), name: c.name, created: c.created, expires: addDays_(c.last) });
+    if (hash_(c.mgr.slice(0, i), mgmt) === c.mgr.slice(i + 1)) found.push({ code: k.slice(2), name: c.name, url: c.url, created: c.created, expires: addDays_(c.last) });
   });
   if (!named) fail_('NOCLASS', '그 수업명으로 개설된 수업이 없어요. 개설할 때 쓴 수업명을 그대로 써 주세요.');
   if (!found.length) {
@@ -126,6 +127,20 @@ function rename_(code, name, mgmt) {
     c.name = name;
     props_().setProperty(key_(code), JSON.stringify(c));
     return { ok: true, code: code, name: name, oldName: old, url: c.url };
+  });
+}
+
+/** 수업 삭제: 개설한 선생님만(관리 비밀번호). 수업 코드가 사라져 학생이 더 로그인할 수 없다 */
+function remove_(code, mgmt) {
+  code = cleanCode_(code);
+  mgmt = cleanMgmt_(mgmt);
+  return withLock_(() => {
+    const c = read_(code);
+    if (!c) fail_('NOCLASS', '이미 삭제되었거나 없는 수업 코드예요.');
+    if (!c.mgr) fail_('NOMGR', '관리 비밀번호가 없는 수업이라 여기서 삭제할 수 없어요.');
+    checkMgmt_(code, c.mgr, mgmt);
+    props_().deleteProperty(key_(code));
+    return { ok: true, code: code, name: c.name, url: c.url };
   });
 }
 

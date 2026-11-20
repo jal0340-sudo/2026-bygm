@@ -254,6 +254,22 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
 .class-list tr:last-child td { border-bottom: 0; }
 .class-list .empty { margin: 0; border-radius: 0; }
 .class-list .mono { font-family: ui-monospace, Consolas, monospace; letter-spacing: 1px; }
+.t-sub { margin: 16px 0 12px; padding-top: 14px; border-top: 1px dashed var(--ok); }
+.t-sub h3 { margin: 0 0 6px; font-size: 16px; color: var(--navy); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.t-sub h3 small { font-size: 13.5px; color: var(--muted); font-weight: 600; }
+.t-sub h3 .btn { margin-left: auto; }
+.t-sub .t-help { margin: 0 0 10px; }
+.stu-list { max-height: 360px; background: var(--panel); }
+.stu-list td:first-child { min-width: 0; font-family: ui-monospace, Consolas, monospace; }
+.stu-list td:last-child { text-align: right; }
+.btn.danger { background: var(--warn); border-color: var(--warn); color: #fff; }
+.btn.danger:hover { filter: brightness(1.08); }
+.stu-list .btn.danger { padding: 4px 10px; font-size: 13px; }
+.t-danger .t-msg { margin-top: 8px; }
+.confirm-box { width: min(420px, calc(100vw - 32px)); text-align: left; }
+.confirm-box h2 { font-size: 20px; }
+.confirm-box p { margin: 10px 0 20px; font-size: 15px; line-height: 1.6; white-space: pre-line; }
+.confirm-btns { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* 저장 */
 .btn.save { background: var(--leaf-dark); border-color: var(--leaf-dark); color: #fff; }
@@ -504,6 +520,8 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v6h9V3M7 21v-7h10v7"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 10v10h5v-6h4v6h5V10"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
   <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/><path d="M14.5 5.5l3 3"/></symbol>
   <symbol id="i-search" viewBox="0 0 48 48"><circle cx="21" cy="20" r="11" fill="#e8f4ff" stroke="#1d3a7a" stroke-width="4"/><path d="M29.5 28.5 40 39" stroke="#1d3a7a" stroke-width="6" stroke-linecap="round"/><path d="M15 16a7 7 0 0 1 6-4" stroke="#8fc3f0" stroke-width="3" stroke-linecap="round" fill="none"/></symbol>
@@ -709,8 +727,8 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
         <ul>
           <li><b>1년 동안 이 수업 코드로 새로 저장되는 글(파일)이 없으면, 수업과 수업 코드가 자동으로 삭제되고 연결된 선생님 계정도 연결이 해제돼요.</b> 학생이 글을 저장할 때마다 1년이 새로 시작돼요.</li>
           <li>자동 삭제되어도 이미 저장된 학생 글 문서는 선생님 드라이브에 그대로 남아요. 같은 수업을 다시 쓰려면 새로 개설해 새 코드를 받으면 돼요.</li>
-          <li>한 번 개설된 수업은 다른 선생님이 지울 수 없어요. 대신 [개설된 수업 보기]에서 어떤 수업이 개설되어 있는지 확인할 수 있어요.</li>
-          <li>수업 코드를 잊었거나 수업명을 바꾸고 싶으면 아래 3번에서 수업명과 관리 비밀번호로 확인할 수 있어요. (개설한 선생님만)</li>
+          <li>개설된 수업은 다른 선생님이 지울 수 없어요. [개설된 수업 보기]에서 어떤 수업이 개설되어 있는지 확인만 할 수 있어요.</li>
+          <li>개설한 선생님은 아래 3번에서 수업명과 관리 비밀번호로 수업 코드 확인, 수업명 수정, 학생 명단 확인, 학생 로그인 기록 삭제, 수업 삭제를 할 수 있어요.</li>
         </ul>
       </div>
     </section>
@@ -722,7 +740,7 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
         <input id="fdName" maxlength="30" placeholder="개설할 때 쓴 수업명 (예: 2학년 3반 국어)">
         <label for="fdPw">관리 비밀번호</label>
         <input id="fdPw" type="password" maxlength="20" autocomplete="off" placeholder="수업을 개설할 때 정한 비밀번호">
-        <p class="t-help">수업명과 관리 비밀번호가 맞으면 그 수업의 <b>수업 코드</b>를 보여 주고, 수업명을 바꿀 수 있어요.</p>
+        <p class="t-help">수업명과 관리 비밀번호가 맞으면 그 수업의 <b>수업 코드</b>와 <b>학생 명단</b>을 보여 주고, 수업명 수정·학생 로그인 기록 삭제·수업 삭제를 할 수 있어요.</p>
         <button type="submit" class="btn primary" id="btnFind">수업 코드 확인</button>
         <p class="t-msg" id="findMsg" role="status"></p>
       </form>
@@ -741,6 +759,20 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
           <button type="submit" class="btn primary" id="btnRename">수업명 바꾸기</button>
           <p class="t-msg" id="renameMsg" role="status"></p>
         </form>
+
+        <div class="t-sub">
+          <h3>학생 명단 <small id="stuCount"></small> <button type="button" class="btn small" id="btnStuReload">새로 고침</button></h3>
+          <p class="t-help">이 수업에 로그인한 학생이에요. 비밀번호를 잊은 학생은 <b>[로그인 기록 삭제]</b>를 누르세요. 학생이 다음에 로그인할 때 새 비밀번호를 정하고, 그 뒤 저장하면 <b>이전에 저장한 글 문서에 덮어써요.</b> (저장한 글은 지워지지 않아요)</p>
+          <div class="class-list stu-list" id="stuList"></div>
+        </div>
+
+        <div class="t-sub t-danger">
+          <h3>수업 삭제</h3>
+          <p class="t-help">수업을 삭제하면 수업 코드가 사라져 학생이 더는 로그인·저장할 수 없고, 학생 로그인 기록도 지워져요. 이미 저장된 학생 글 문서는 선생님 드라이브 ‘글틔움’ 폴더에 그대로 남아요.</p>
+          <button type="button" class="btn danger" id="btnDeleteClass"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>이 수업 삭제하기</button>
+          <p class="t-msg" id="deleteMsg" role="status"></p>
+        </div>
+
         <button type="button" class="linkbtn" id="btnFindAgain">다른 수업 확인하기</button>
       </div>
     </section>
@@ -759,6 +791,7 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
       <li data-step="4"><button type="button"><span class="n">4</span><span class="lbl">2단계 점검</span></button></li>
     </ol>
     <span class="userchip" data-user hidden style="margin-left:auto"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg><span data-user-name></span></span>
+    <button type="button" class="toplink" id="btnFull" style="margin-left:0" title="주소창과 탭을 가리고 글다듬기 화면을 크게 봐요 (Esc로 돌아와요)" hidden><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg><span>전체 화면</span></button>
     <button type="button" class="toplink" id="btnHome" style="margin-left:0"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>처음으로</span></button>
   </header>
 
@@ -852,12 +885,24 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
   </div>
 </dialog>
 
-<!-- 개설된 수업 목록 (확인만 가능, 삭제 기능 없음) -->
+<!-- 삭제 전에 한 번 더 확인하는 팝업 -->
+<dialog class="qr-dialog confirm-dialog" id="confirmDialog" aria-labelledby="cfTitle">
+  <div class="qr-box confirm-box">
+    <h2 id="cfTitle"></h2>
+    <p id="cfMsg"></p>
+    <div class="confirm-btns">
+      <button type="button" class="btn" id="cfNo">취소</button>
+      <button type="button" class="btn danger" id="cfYes">삭제</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 개설된 수업 목록 (확인만 가능) -->
 <dialog class="qr-dialog list-dialog" id="listDialog" aria-labelledby="listTitle">
   <div class="qr-box list-box">
     <button type="button" class="qr-close" data-close aria-label="닫기">×</button>
     <h2 id="listTitle">개설된 수업</h2>
-    <p>개설된 수업은 확인만 할 수 있고, 다른 선생님이 지울 수 없어요. 학생 보호를 위해 수업 코드는 앞 두 자리만 보여요.<br>1년 동안 새로 저장된 글이 없는 수업은 자동으로 삭제돼요.</p>
+    <p>다른 선생님이 개설한 수업은 확인만 할 수 있어요. 수업 삭제는 개설한 선생님만 관리 비밀번호로 할 수 있어요. 학생 보호를 위해 수업 코드는 앞 두 자리만 보여요.<br>1년 동안 새로 저장된 글이 없는 수업은 자동으로 삭제돼요.</p>
     <div class="class-list" id="classList"></div>
   </div>
 </dialog>
@@ -2072,12 +2117,12 @@ const state = {
   ev: [],
 };
 
-function toast(msg) {
+function toast(msg, ms) {
   const t = $('#toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove('show'), 2600);
+  toast.timer = setTimeout(() => t.classList.remove('show'), ms || 2600);
 }
 
 /* ---------- 수업·로그인·저장 ----------
@@ -2375,7 +2420,7 @@ async function createClass(e) {
         : err.message);
     }
     if (p.service !== '글틔움 저장 서버') throw new Error('글틔움 저장 서버 주소가 아니에요. 1번 안내대로 만든 웹 앱 URL을 붙여 넣어 주세요.');
-    if ((p.version || 0) < 3) throw new Error(OLD_SERVER_MSG);
+    if ((p.version || 0) < 4) throw new Error(OLD_SERVER_MSG);
     if (p.nameTaken) throw new Error('이 저장 서버에 같은 이름의 수업이 이미 있어요. 수업명을 조금 바꿔 주세요. (예: 2학년 3반 국어 2027)');
     msg.textContent = '수업 코드를 만드는 중…';
     const r = await callTeacher({ action: 'create', name, url, mgmt });
@@ -2427,6 +2472,109 @@ function showFound() {
   $('#fdInfo').textContent = `수업명: ${c.name} · 개설일: ${ymd(c.created)} · 자동 삭제 예정일: ${ymd(c.expires)}`;
 }
 
+/** 한 번 더 확인하는 팝업: 누른 단추가 [삭제]면 true */
+function confirmBox(title, msg, yesLabel) {
+  const d = $('#confirmDialog');
+  $('#cfTitle').textContent = title;
+  $('#cfMsg').textContent = msg;
+  $('#cfYes').textContent = yesLabel || '삭제';
+  return new Promise(res => {
+    const done = yes => { $('#cfYes').onclick = $('#cfNo').onclick = d.oncancel = d.onclick = null; d.close(); res(yes); };
+    $('#cfYes').onclick = () => done(true);
+    $('#cfNo').onclick = () => done(false);
+    d.oncancel = e => { e.preventDefault(); done(false); };          // Esc
+    d.onclick = e => { if (e.target === d) done(false); };           // 바깥 어두운 곳
+    d.showModal();
+    $('#cfNo').focus();
+  });
+}
+
+/** 저장 서버 요청이 실패했을 때 선생님께 보여 줄 말 */
+function serverErr(err, what) {
+  if (err.message === '알 수 없는 요청이에요.') return what + '을(를) 하려면 ' + OLD_SERVER_MSG;
+  if (err.code === 'NET' || err.code === 'BADSERVER') return '저장 서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.';
+  return err.message;
+}
+
+/** 학생 명단: 이 수업에 로그인(비밀번호 등록)한 학생 */
+async function loadStudents() {
+  const c = foundClass();
+  const box = $('#stuList');
+  if (!c) return;
+  const seq = loadStudents.seq = (loadStudents.seq || 0) + 1;
+  $('#stuCount').textContent = '';
+  box.innerHTML = '<p class="empty">학생 명단을 불러오는 중…</p>';
+  try {
+    const r = await callServer(c.url, { action: 'students', code: c.code, mgmt: found.mgmt });
+    if (seq !== loadStudents.seq) return;
+    $('#stuCount').textContent = `${r.students.length}명`;
+    box.innerHTML = r.students.length ? `<table><thead><tr><th>학번</th><th>이름</th><th>마지막 저장</th><th></th></tr></thead><tbody>${
+      r.students.map(s => `<tr><td>${esc(s.id)}</td><td>${esc(s.name)}</td><td>${s.saved ? ymd(s.saved) : '<span class="muted">저장한 글 없음</span>'}</td>
+        <td><button type="button" class="btn danger" data-reset="${esc(s.who)}">로그인 기록 삭제</button></td></tr>`).join('')
+    }</tbody></table>` : '<p class="empty">아직 로그인한 학생이 없어요.</p>';
+  } catch (err) {
+    if (seq !== loadStudents.seq) return;
+    box.innerHTML = `<p class="empty">${esc(serverErr(err, '학생 명단 보기'))}</p>`;
+  }
+}
+
+async function resetStudent(who) {
+  const c = foundClass();
+  if (!c) return;
+  const [id, ...nm] = who.split(' ');
+  const ok = await confirmBox(`${id} ${nm.join(' ')} 학생의 로그인 기록을 삭제할까요?`,
+    '학생은 다음에 로그인할 때 새 비밀번호를 정해요.\n저장한 글은 지워지지 않고, 새 비밀번호로 로그인해 저장하면 이전에 저장한 글 문서에 덮어써요.', '로그인 기록 삭제');
+  if (!ok) return;
+  try {
+    await callServer(c.url, { action: 'resetStudent', code: c.code, mgmt: found.mgmt, who });
+    toast(`${id} ${nm.join(' ')} 학생의 로그인 기록을 삭제했어요.`);
+  } catch (err) { toast(serverErr(err, '로그인 기록 삭제')); }
+  loadStudents();
+}
+
+async function deleteClass() {
+  const c = foundClass();
+  if (!c) return;
+  const msg = $('#deleteMsg');
+  msg.className = 't-msg';
+  msg.textContent = '';
+  const ok = await confirmBox(`‘${c.name}’ 수업을 삭제할까요?`,
+    `수업 코드 ${c.code}가 사라져 학생이 더는 로그인하거나 글을 저장할 수 없어요. 학생 로그인 기록도 지워져요.\n이미 저장된 학생 글 문서는 선생님 드라이브에 그대로 남아요.\n삭제한 수업은 되돌릴 수 없어요.`, '수업 삭제');
+  if (!ok) return;
+  const btn = $('#btnDeleteClass');
+  btn.disabled = true;
+  msg.className = 't-msg ok';
+  msg.textContent = '수업을 삭제하는 중…';
+  try {
+    await callTeacher({ action: 'remove', code: c.code, mgmt: found.mgmt });
+    let note = '';
+    try { await callServer(c.url, { action: 'unbind', code: c.code, mgmt: found.mgmt }); } catch (err) {
+      note = ' (저장 서버의 학생 로그인 기록은 정리하지 못했지만, 수업 코드가 없어져 학생은 더 로그인할 수 없어요.)';
+    }
+    lookupCache.delete(c.code);
+    found.classes = found.classes.filter(x => x !== c);
+    toast(`‘${c.name}’ 수업을 삭제했어요.` + note, 6000);
+    if (!found.classes.length) {
+      resetFind();
+      $('#findMsg').className = 't-msg ok';
+      $('#findMsg').textContent = `‘${c.name}’ 수업(${c.code})을 삭제했어요.` + note;
+      return;
+    }
+    const pick = $('#fdPick');
+    pick.innerHTML = '';
+    found.classes.forEach((x, i) => pick.add(new Option(`${x.name} (개설일 ${ymd(x.created)})`, i)));
+    $('#fdPickRow').hidden = found.classes.length < 2;
+    showFound();
+    loadStudents();
+    msg.textContent = '';
+  } catch (err) {
+    msg.className = 't-msg';
+    msg.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function resetFind() {
   found = null;
   $('#findResult').hidden = true;
@@ -2459,8 +2607,10 @@ async function findClass(e) {
     $('#fdPw').value = '';
     msg.textContent = '';
     $('#renameMsg').textContent = '';
+    $('#deleteMsg').textContent = '';
     $('#findForm').hidden = true;
     $('#findResult').hidden = false;
+    loadStudents();
   } catch (err) {
     msg.className = 't-msg';
     msg.textContent = err.message;
@@ -3080,7 +3230,10 @@ function init() {
   $('#classForm').addEventListener('submit', createClass);
   $('#findForm').addEventListener('submit', findClass);
   $('#renameForm').addEventListener('submit', renameClass);
-  $('#fdPick').addEventListener('change', () => { showFound(); $('#renameMsg').textContent = ''; });
+  $('#fdPick').addEventListener('change', () => { showFound(); $('#renameMsg').textContent = $('#deleteMsg').textContent = ''; loadStudents(); });
+  $('#btnStuReload').addEventListener('click', loadStudents);
+  $('#stuList').addEventListener('click', e => { const b = e.target.closest('[data-reset]'); if (b) resetStudent(b.dataset.reset); });
+  $('#btnDeleteClass').addEventListener('click', deleteClass);
   $('#btnFindAgain').addEventListener('click', resetFind);
   $('#btnCopyFound').addEventListener('click', async () => {
     if (await copyText($('#fdCode').textContent)) toast('수업 코드를 복사했어요.');
@@ -3110,7 +3263,23 @@ function init() {
 
   // 페이지 이동
   $('#btnStart').addEventListener('click', () => { location.hash = 'write'; });
-  $('#btnHome').addEventListener('click', () => { location.hash = 'home'; });
+  $('#btnHome').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.hash = 'home'; });
+  // 전체 화면: 브라우저의 주소창·탭을 가리고 글다듬기 화면을 화면 가득 보여 준다 (아래 글자 수·저장 상태 줄은 그대로)
+  const full = $('#btnFull');
+  if (document.fullscreenEnabled) {
+    full.hidden = false;
+    full.addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else document.documentElement.requestFullscreen().catch(() => toast('이 브라우저에서는 전체 화면을 쓸 수 없어요.'));
+    });
+    document.addEventListener('fullscreenchange', () => {
+      const on = !!document.fullscreenElement;
+      full.querySelector('use').setAttribute('href', on ? '#i-shrink' : '#i-expand');
+      full.querySelector('span').textContent = on ? '전체 화면 끝내기' : '전체 화면';
+      document.body.classList.toggle('is-full', on);
+      syncBackdrop();
+    });
+  }
   window.addEventListener('hashchange', route);
   route();
 
