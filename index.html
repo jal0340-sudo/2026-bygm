@@ -734,7 +734,7 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
     </section>
 
     <section class="t-card">
-      <h2><span class="t-num">3</span>수업 코드 확인 및 수업명 수정 <small>개설한 선생님만</small></h2>
+      <h2><span class="t-num">3</span>수업 정보 확인 및 수정 <small>개설한 선생님만</small></h2>
       <form class="t-form" id="findForm" autocomplete="off" novalidate>
         <label for="fdName">수업명</label>
         <input id="fdName" maxlength="30" placeholder="개설할 때 쓴 수업명 (예: 2학년 3반 국어)">
@@ -2461,7 +2461,7 @@ async function bindClass() {
 
 const OLD_SERVER_MSG = '저장 서버 코드가 예전 버전이에요. [저장 서버 코드 복사]로 새 코드를 받아 Apps Script 편집기에 덮어 붙여 넣고 저장한 뒤, [배포] → [배포 관리] → 연필 → 버전: 새 버전 → [배포]를 눌러 주세요. (주소는 그대로예요)';
 
-/* ---------- 선생님 설정: 수업 코드 확인 및 수업명 수정 (관리 비밀번호 필요) ---------- */
+/* ---------- 선생님 설정: 수업 정보 확인 및 수정 (관리 비밀번호 필요) ---------- */
 let found = null;    // { classes:[{code,name,created,expires}], mgmt }
 const foundClass = () => found && found.classes[Number($('#fdPick').value) || 0];
 
@@ -3225,7 +3225,7 @@ function init() {
   $('#qrClose').addEventListener('click', () => qr.close());
   qr.addEventListener('click', e => { if (e.target === qr) qr.close(); });
 
-  // 선생님 설정: 접속 코드 · 수업 개설 · 수업 코드 확인 및 수업명 수정
+  // 선생님 설정: 접속 코드 · 수업 개설 · 수업 정보 확인 및 수정
   $('#gateForm').addEventListener('submit', unlockTeacher);
   $('#classForm').addEventListener('submit', createClass);
   $('#findForm').addEventListener('submit', findClass);
