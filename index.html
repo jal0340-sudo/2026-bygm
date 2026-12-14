@@ -2128,7 +2128,7 @@ function toast(msg, ms) {
 /* ---------- 수업·로그인·저장 ----------
    REGISTRY_URL: 수업 목록 서버(apps-script/Code.gs). 수업명·수업 코드·저장 서버 주소만 보관한다.
    학생 글과 비밀번호는 수업을 개설한 선생님의 저장 서버(save-server/Code.gs)로 바로 간다. */
-const REGISTRY_URL = 'https://script.google.com/macros/s/AKfycbwICW7FBGXwvq8CHwK_QYt2enfADM0kmEOTPZyHAjvkAtGxp3wcjNC_HdKmFu4OwYM4sg/exec';
+const REGISTRY_URL = 'https://script.google.com/macros/s/AKfycbwvmPpRagm8hPVViWLaC76nOMGCDDfXrV4x6-BpWbb-h9VB-tzYaNMXIX2_o1lUJSuL/exec';
 const SERVER_CODE_URL = 'save-server/Code.gs';
 const SERVER_URL_RE = /^https:\/\/script\.google\.com\/(a\/[^\/]+\/)?macros\/s\/[\w-]{20,}\/exec$/;
 const LAST_KEY = 'geultium-last';   // 이 탭에서 마지막으로 쓴 수업 코드·학번·이름(입력 칸 채우기용, 비밀번호는 저장하지 않음)
@@ -2167,7 +2167,9 @@ async function callServer(url, body) {
     return data;
   } catch (err) {
     if (err.name === 'AbortError') throw Object.assign(new Error('응답이 너무 늦어요. 잠시 뒤 다시 해 보세요.'), { code: 'TIMEOUT' });
-    if (!err.code) throw Object.assign(new Error('인터넷 연결을 확인해 주세요.'), { code: 'NET' });
+    if (!err.code) throw Object.assign(new Error(navigator.onLine === false
+      ? '인터넷 연결을 확인해 주세요.'
+      : '서버에 연결하지 못했어요. 잠시 뒤 다시 해 보고, 계속 안 되면 선생님께 알려 주세요.'), { code: 'NET' });
     throw err;
   } finally {
     clearTimeout(timer);
