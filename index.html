@@ -716,6 +716,7 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
       <div class="t-result" id="classResult" hidden>
         <p class="t-done">🎉 <b id="resName"></b> 수업이 개설되었어요!</p>
         <div class="t-code"><span class="t-code-label">수업 코드</span><b id="resCode"></b><button type="button" class="btn small" id="btnCopyCode"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>코드 복사</button></div>
+        <p class="t-msg ok" id="resReopen" hidden></p>
         <p class="t-warn" id="resBindFail" hidden>저장 서버에 수업을 연결하지 못했어요. <button type="button" class="linkbtn" id="btnRebind">다시 연결하기</button></p>
         <p>학생들에게 이 <b>수업 코드</b>를 알려 주세요. 자동 삭제 예정일: <b id="resExpire"></b> (그 전에 학생 글이 저장되면 다시 1년 뒤로 늘어나요)</p>
         <p class="muted">코드는 선생님 드라이브 ‘글틔움’ 폴더의 ‘글틔움 수업 코드 목록’ 문서에도 적혀 있어요. [개설된 수업 보기]에서는 학생 보호를 위해 코드 앞 두 자리만 보여요.</p>
@@ -2423,9 +2424,25 @@ async function createClass(e) {
     }
     if (p.service !== '글틔움 저장 서버') throw new Error('글틔움 저장 서버 주소가 아니에요. 1번 안내대로 만든 웹 앱 URL을 붙여 넣어 주세요.');
     if ((p.version || 0) < 4) throw new Error(OLD_SERVER_MSG);
-    if (p.nameTaken) throw new Error('이 저장 서버에 같은 이름의 수업이 이미 있어요. 수업명을 조금 바꿔 주세요. (예: 2학년 3반 국어 2027)');
-    msg.textContent = '수업 코드를 만드는 중…';
-    const r = await callTeacher({ action: 'create', name, url, mgmt });
+    // 같은 이름의 수업이 저장 서버에 이미 있으면: 관리 비밀번호가 맞을 때 그 수업(예전 코드)을 다시 개설
+    let old = null;
+    if (p.nameTaken) {
+      if ((p.version || 0) < 5) throw new Error('이 저장 서버에 같은 이름의 수업이 이미 있어요. 같은 이름으로 다시 개설하려면 저장 서버를 새 버전으로 업데이트해 주세요. ' + OLD_SERVER_MSG.replace(/^저장 서버 코드가 예전 버전이에요\. /, ''));
+      msg.textContent = '같은 이름의 예전 수업을 찾는 중…';
+      try { old = await callServer(url, { action: 'reclaim', name, mgmt }); } catch (err) {
+        throw new Error(err.code === 'WRONG'
+          ? '이 저장 서버에 같은 이름의 수업이 이미 있는데, 관리 비밀번호가 그 수업과 달라요. 예전에 정한 관리 비밀번호를 쓰거나 수업명을 조금 바꿔 주세요. (예: 2학년 3반 국어 2027)'
+          : err.code === 'NOMGR'
+            ? '이 저장 서버에 같은 이름의 수업이 이미 있지만, 관리 비밀번호가 없는 예전 수업이라 다시 개설할 수 없어요. 수업명을 조금 바꿔 주세요.'
+            : err.message);
+      }
+    }
+    msg.textContent = old ? '예전 수업 코드로 다시 개설하는 중…' : '수업 코드를 만드는 중…';
+    const r = await callTeacher(old ? { action: 'create', name, url, mgmt, code: old.code } : { action: 'create', name, url, mgmt });
+    $('#resReopen').hidden = !old;
+    if (old) $('#resReopen').textContent = r.existed
+      ? '이 수업은 이미 개설되어 있어요. 원래 수업 코드를 그대로 쓰면 돼요.'
+      : '같은 이름의 예전 수업을 다시 개설했어요. 수업 코드는 예전과 같아서, 학생들은 예전 코드·비밀번호로 로그인하고 예전 글 문서에 이어서 저장해요.';
     pendingBind = { code: r.code, name: r.name, url, mgmt };
     $('#mgmtPw').value = $('#mgmtPw2').value = '';
     $('#resName').textContent = r.name;

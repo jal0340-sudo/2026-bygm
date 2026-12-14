@@ -16,7 +16,7 @@
  * 학생 비밀번호는 원문이 아니라 해시(SHA-256 + 솔트)로만 '스크립트 속성'에 보관합니다.
  */
 
-const VERSION = 4;
+const VERSION = 5;
 const FOLDER_NAME = '글틔움';
 const LIST_DOC = '글틔움 수업 코드 목록';
 const MAX_LEN = 50000;     // 글 한 편의 최대 글자 수
@@ -24,11 +24,12 @@ const MAX_FAIL = 5;        // 비밀번호를 이만큼 틀리면
 const LOCK_SEC = 300;      // 이 시간(초) 동안 로그인을 막음
 const EXPIRE_DAYS = 365;   // 이 기간 동안 새로 저장된 글이 없으면 수업 연결 해제
 
-/** 요청은 모두 POST: {"action":"ping"|"bind"|"rename"|"students"|"resetStudent"|"unbind"|"login"|"register"|"save", ...} */
+/** 요청은 모두 POST: {"action":"ping"|"reclaim"|"bind"|"rename"|"students"|"resetStudent"|"unbind"|"login"|"register"|"save", ...} */
 function doPost(e) {
   try {
     const b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (b.action === 'ping') return json_(ping_(b.name));
+    if (b.action === 'reclaim') return json_(reclaim_(b.name, b.mgmt));
     if (b.action === 'bind') return json_(bind_(b.code, b.name, b.mgmt));
     if (b.action === 'rename') return json_(rename_(b.code, b.name, b.mgmt));
     // 아래 셋은 수업을 개설한 선생님용 (관리 비밀번호 필요)
@@ -59,6 +60,26 @@ function ping_(name) {
   name = cleanName_(name, true);
   const taken = !!name && listClasses_().some(c => c.name === name);
   return { ok: true, service: '글틔움 저장 서버', version: VERSION, folder: folder.getName(), nameTaken: taken };
+}
+
+/**
+ * 같은 이름으로 다시 개설: 이 서버에 같은 이름의 수업이 있고 관리 비밀번호가 맞으면
+ * 그 수업의 코드를 알려 준다. 글틔움은 이 코드로 수업 목록에 다시 등록하므로
+ * 학생들은 예전 코드·비밀번호로 로그인하고 예전 글 문서에 이어서 저장한다.
+ */
+function reclaim_(name, mgmt) {
+  name = cleanName_(name);
+  const c = listClasses_().find(x => x.name === name);
+  if (!c) fail_('NOCLASS', '이 저장 서버에 그 이름의 수업이 없어요.');
+  checkMgmt_(c.code, mgmt);
+  return withLock_(() => {
+    const cur = readClass_(c.code);
+    if (cur) {   // 1년 기한을 오늘부터 다시 시작
+      cur.last = new Date().toISOString();
+      props_().setProperty('class:' + c.code, JSON.stringify(cur));
+    }
+    return { ok: true, code: c.code, name: c.name, created: c.created };
+  });
 }
 
 /** 글틔움 수업 목록에 개설된 수업 코드를 이 서버에 연결 */

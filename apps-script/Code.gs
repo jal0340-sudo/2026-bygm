@@ -30,7 +30,7 @@ function doPost(e) {
     // 아래는 선생님 설정 화면에서만 쓰는 요청 (접속 코드 필요)
     if (b.key !== TEACHER_KEY) fail_('NOKEY', '선생님 설정 접속 코드가 맞지 않아요.');
     if (b.action === 'check') return json_({ ok: true });
-    if (b.action === 'create') return json_(create_(b.name, b.url, b.mgmt));
+    if (b.action === 'create') return json_(create_(b.name, b.url, b.mgmt, b.code));
     if (b.action === 'find') return json_(find_(b.name, b.mgmt));
     if (b.action === 'rename') return json_(rename_(b.code, b.name, b.mgmt));
     if (b.action === 'remove') return json_(remove_(b.code, b.mgmt));
@@ -59,8 +59,12 @@ function lookup_(code) {
   return { ok: true, code: code, name: c.name, url: c.url };
 }
 
-/** 수업 개설: 겹치지 않는 수업 코드를 만들어 수업명·저장 서버 주소와 함께 보관 */
-function create_(name, url, mgmt) {
+/**
+ * 수업 개설: 겹치지 않는 수업 코드를 만들어 수업명·저장 서버 주소와 함께 보관.
+ * want(예전 수업 코드)가 오면 같은 이름으로 다시 개설하는 것이므로 그 코드를 그대로 쓴다.
+ * (저장 서버가 관리 비밀번호를 확인해 알려 준 코드)
+ */
+function create_(name, url, mgmt, want) {
   name = cleanName_(name);
   url = String(url || '').trim();
   mgmt = cleanMgmt_(mgmt);
@@ -71,7 +75,16 @@ function create_(name, url, mgmt) {
   return withLock_(() => {
     purge_();
     let code;
-    do {
+    if (want) {
+      code = cleanCode_(want);
+      const cur = read_(code);
+      if (cur) {
+        // 이미 수업 목록에 있는 수업: 같은 저장 서버이고 관리 비밀번호가 맞으면 그대로 알려 준다
+        if (cur.url !== url || !cur.mgr) fail_('CODEUSED', '그 수업 코드는 이미 다른 수업이 쓰고 있어요. 수업명을 조금 바꿔 주세요.');
+        checkMgmt_(code, cur.mgr, mgmt);
+        return { ok: true, code: code, name: cur.name, created: cur.created, expires: addDays_(cur.last), existed: true };
+      }
+    } else do {
       code = '';
       for (let i = 0; i < CODE_LEN; i++) code += CODE_CHARS.charAt(Math.floor(Math.random() * CODE_CHARS.length));
     } while (props_().getProperty(key_(code)));
