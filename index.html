@@ -1086,7 +1086,7 @@ const CATS = {
 };
 const CAT_ORDER = Object.keys(CATS);
 const SENT_CATS = new Set(['long', 'agree']); // 문장 전체에 표시하는 항목
-const LONG_LIMIT = 60; // 공백 포함
+const LONG_LIMIT = 80; // 공백 제외
 
 // 낱말 앞 경계 (한글이 아닌 글자 또는 글의 처음)
 const B = '(^|[^가-힣])';
@@ -1355,10 +1355,11 @@ function computeIssues(text, sents, target) {
       });
     }
 
-    if (s.text.length >= LONG_LIMIT) {
+    const noSpace = s.text.replace(/\s/g, '').length;
+    if (noSpace >= LONG_LIMIT) {
       add('long', s.start, s.end, {
         title: '긴 문장',
-        msg: `문장이 길어 읽기 어렵습니다. 두 문장으로 나눠보세요. (공백 포함 ${s.text.length}자)`,
+        msg: `문장이 길어 읽기 어렵습니다. 두 문장으로 나눠보세요. (공백 제외 ${noSpace}자)`,
         ex: '‘~하고, ~해서’로 이어진 곳에서 문장을 끊고, ‘그래서’, ‘그리고’ 같은 이어 주는 말로 다음 문장을 시작해 보세요.',
       });
     }
@@ -2723,7 +2724,7 @@ function updateSteps() {
 
 const EMPTY1 = `<div class="empty">
   <b>왼쪽에 글을 입력하고 [1단계 점검]을 눌러 보세요.</b>
-  <p>어색한 어미(~했음), 섞여 쓴 문체, 60자가 넘는 긴 문장,<br>자주 틀리는 맞춤법·띄어쓰기, 어색한 문장 호응을 찾아 줘요.</p>
+  <p>어색한 어미(~했음), 섞여 쓴 문체, 공백 빼고 80자 이상인 긴 문장,<br>자주 틀리는 맞춤법·띄어쓰기, 어색한 문장 호응을 찾아 줘요.</p>
 </div>`;
 const EMPTY2 = `<div class="empty">
   <b>글의 목적과 유형을 고르고 [2단계 점검]을 눌러 보세요.</b>
